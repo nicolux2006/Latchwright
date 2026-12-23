@@ -111,7 +111,7 @@ sealed unsafe class InputLock(HWND window, uint message, bool dryRun, bool testU
     /// </summary>
     public void Check(TimeSpan patience)
     {
-        var before = Environment.TickCount64;
+        var before = Clock.Ticks;
         // The clock has steps of up to 16 ms.
         Thread.Sleep(20);
         var inputs = stackalloc INPUT[2];
@@ -157,7 +157,7 @@ sealed unsafe class InputLock(HWND window, uint message, bool dryRun, bool testU
         var module = (HINSTANCE)(nint)PInvoke.GetModuleHandle((PCWSTR)null);
         if (_options.Keyboard && _keyboard.IsNull) _keyboard = PInvoke.SetWindowsHookEx(WINDOWS_HOOK_ID.WH_KEYBOARD_LL, &OnKey, module, 0);
         if (_options.LocksMouse && _mouse.IsNull) _mouse = PInvoke.SetWindowsHookEx(WINDOWS_HOOK_ID.WH_MOUSE_LL, &OnMouse, module, 0);
-        _lastKeyboard = _lastMouse = Environment.TickCount64;
+        _lastKeyboard = _lastMouse = Clock.Ticks;
         return (!_options.Keyboard || !_keyboard.IsNull) && (!_options.LocksMouse || !_mouse.IsNull);
     }
 
@@ -172,9 +172,9 @@ sealed unsafe class InputLock(HWND window, uint message, bool dryRun, bool testU
     {
         if (d.Unlock) Tell(HookNews.Unlock);
         if (d.Drained) Tell(HookNews.Drained);
-        if (d.Hint && Environment.TickCount64 - _lastHint > HintPause)
+        if (d.Hint && Clock.Ticks - _lastHint > HintPause)
         {
-            _lastHint = Environment.TickCount64;
+            _lastHint = Clock.Ticks;
             Tell(HookNews.Hint);
         }
         return d.Swallow && !dryRun;
@@ -185,7 +185,7 @@ sealed unsafe class InputLock(HWND window, uint message, bool dryRun, bool testU
     {
         if (code >= 0 && _current is { _filter: { } filter } self)
         {
-            Volatile.Write(ref self._lastKeyboard, Environment.TickCount64);
+            Volatile.Write(ref self._lastKeyboard, Clock.Ticks);
             var e = (KBDLLHOOKSTRUCT*)data.Value;
             if (e->dwExtraInfo == Mark) return (LRESULT)1;
             var injected = (e->flags & KBDLLHOOKSTRUCT_FLAGS.LLKHF_INJECTED) != 0;
@@ -201,7 +201,7 @@ sealed unsafe class InputLock(HWND window, uint message, bool dryRun, bool testU
         const uint injectedFlag = 1;
         if (code >= 0 && _current is { _filter: { } filter } self)
         {
-            Volatile.Write(ref self._lastMouse, Environment.TickCount64);
+            Volatile.Write(ref self._lastMouse, Clock.Ticks);
             var e = (MSLLHOOKSTRUCT*)data.Value;
             if (e->dwExtraInfo == Mark) return (LRESULT)1;
             var injected = (e->flags & injectedFlag) != 0;

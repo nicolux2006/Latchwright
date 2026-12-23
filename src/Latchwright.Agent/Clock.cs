@@ -6,7 +6,10 @@ namespace Latchwright.Agent;
 
 static unsafe class Clock
 {
-    public static TimeSpan Now => TimeSpan.FromMilliseconds(Environment.TickCount64);
+    /// <summary>The clock of GetLastInputInfo. Environment.TickCount64 leaves out standby since .NET 11.</summary>
+    public static long Ticks => (long)PInvoke.GetTickCount64();
+
+    public static TimeSpan Now => TimeSpan.FromMilliseconds(Ticks);
 
     /// <summary>Time of the last input of any kind in this session.</summary>
     public static TimeSpan LastInput
@@ -14,7 +17,7 @@ static unsafe class Clock
         get
         {
             var info = new LASTINPUTINFO { cbSize = (uint)sizeof(LASTINPUTINFO) };
-            var now = Environment.TickCount64;
+            var now = Ticks;
             // The tick count in there has 32 bits; an event may be a little newer than "now".
             return TimeSpan.FromMilliseconds(PInvoke.GetLastInputInfo(&info) ? now - Math.Max(0, unchecked((int)((uint)now - info.dwTime))) : now);
         }

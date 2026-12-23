@@ -12,8 +12,10 @@ Add-Type @'
 using System; using System.Runtime.InteropServices;
 public static class Ui {
   [StructLayout(LayoutKind.Sequential)] struct LII { public uint cb, time; }
+  // Environment.TickCount leaves out standby since .NET 11, GetLastInputInfo does not.
+  [DllImport("kernel32.dll")] static extern uint GetTickCount();
   [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LII i);
-  public static double Idle() { var i = new LII { cb = 8 }; GetLastInputInfo(ref i); return unchecked((uint)Environment.TickCount - i.time) / 1000.0; }
+  public static double Idle() { var i = new LII { cb = 8 }; GetLastInputInfo(ref i); return unchecked(GetTickCount() - i.time) / 1000.0; }
   [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
   [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr dc, uint flags);
@@ -35,7 +37,10 @@ New-Item -ItemType Directory -Force $Pictures | Out-Null
 $data = Join-Path ([IO.Path]::GetTempPath()) "latchwright-ui-$PID"
 New-Item -ItemType Directory $data | Out-Null
 $env:LATCHWRIGHT_DATA = $data
-@{ language = $Language; theme = $Theme } | ConvertTo-Json | Set-Content "$data\settings.json"
+$settings = @{ language = $Language; theme = $Theme }
+# Without the hint that the hotkey has not been tried.
+if ($PicturesOnly) { $settings.provenHotkey = @{ modifiers = 7; key = 0x4C } }
+$settings | ConvertTo-Json | Set-Content "$data\settings.json"
 $script:failed = 0
 function Assert($ok, $what) { if ($ok) { "  ok    $what" } else { "  FAIL  $what"; $script:failed++ } }
 function Until([scriptblock]$check, $seconds = 4) {
@@ -95,7 +100,9 @@ try {
 
     'Setup'
     "  usable after $(Open-Window) ms (first start, agent included)"
-    Assert ($A::FocusedElement.Current.AutomationId -eq 'NextButton') 'Enter continues instead of skipping'
+    # Windows does not always let a script bring a window to the front; then another window has the focus.
+    if ([Ui]::GetForegroundWindow() -eq $script:window) { Assert ($A::FocusedElement.Current.AutomationId -eq 'NextButton') 'Enter continues instead of skipping' }
+    else { '  SKIP  focus: the window did not come to the front' }
     foreach ($step in 1..5) {
         if ($step -eq 2 -and -not $PicturesOnly) {
             Set-Hotkey $lockLabel 0x11, 0x43

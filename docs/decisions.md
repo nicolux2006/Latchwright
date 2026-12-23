@@ -15,3 +15,7 @@
 13. **A second thread watches every lock** once a second. If the window or the hook thread hangs, or a lock lasts longer than it should, it ends the program. While nothing is locked it sleeps.
 14. **`--dry-run` runs everything without holding input back.** `build/Test-Agent.ps1` uses it, so the automatic test never locks the computer. It does not prove that real keys are locked; that takes tests by hand.
 15. **Volume and media keys are locked even if a program sends them.** Keyboard software such as Logi Options+ sends them on behalf of the keyboard, and Windows does not tell the difference. Remote control therefore cannot use these keys during a lock.
+16. **The installer works only for the current user.** That needs no administrator rights and updates can install by themselves.
+17. **From the start of an update until the restart nothing can lock**, because ending the program would release the lock.
+18. **Test builds for updates are separate builds.** Only they accept a local source and another key; the release script stops if it finds that code.
+19. **Microsoft Defender scans every release in the workflow.** A finding stops the release.

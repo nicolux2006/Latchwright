@@ -19,8 +19,10 @@ public static class Native {
   public struct RECT { public int L, T, R, B; }
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   [StructLayout(LayoutKind.Sequential)] struct LII { public uint cb, time; }
+  // Environment.TickCount leaves out standby since .NET 11, GetLastInputInfo does not.
+  [DllImport("kernel32.dll")] static extern uint GetTickCount();
   [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LII i);
-  public static double Idle() { var i = new LII { cb = 8 }; GetLastInputInfo(ref i); return unchecked((uint)Environment.TickCount - i.time) / 1000.0; }
+  public static double Idle() { var i = new LII { cb = 8 }; GetLastInputInfo(ref i); return unchecked(GetTickCount() - i.time) / 1000.0; }
 }
 '@
 [void][Native]::SetProcessDpiAwarenessContext([IntPtr]-4)
@@ -91,7 +93,7 @@ try {
     Start-Sleep 3
     Assert (-not [Native]::IsWindowVisible([Native]::FindWindow('LatchwrightBanner', $null))) 'message disappears'
     $script:agent.Refresh(); $cpu = $script:agent.TotalProcessorTime; Start-Sleep 4; $script:agent.Refresh()
-    'info  CPU time locked, 4 s: {0:0} ms' -f ($script:agent.TotalProcessorTime - $cpu).TotalMilliseconds
+    'info  CPU time locked, 4 s: {0:0} ms{1}' -f ($script:agent.TotalProcessorTime - $cpu).TotalMilliseconds, $(if ([Native]::Idle() -lt 4) { ', somebody used the computer meanwhile' })
     $down = Get-Date
     [void](Press-Hotkey)
     Assert (Wait-Log 'released: Hotkey' 2) 'the hotkey releases'

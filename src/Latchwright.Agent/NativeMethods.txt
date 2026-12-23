@@ -38,6 +38,7 @@ GetSidSubAuthority
 GetSidSubAuthorityCount
 GetSystemMetricsForDpi
 GetSystemPowerStatus
+GetTickCount64
 GetTokenInformation
 GetUserDefaultUILanguage
 GetWindowThreadProcessId

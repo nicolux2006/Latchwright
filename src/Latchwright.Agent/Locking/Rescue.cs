@@ -56,7 +56,7 @@ sealed unsafe class Rescue(HWND window, InputLock input)
             if (!_on) continue;
             hookSilent = input.Answered != answers ? 0 : hookSilent + 1;
             if (hookSilent >= MaxSilent) End("the input hooks do not answer");
-            if (Environment.TickCount64 > Volatile.Read(ref _deadline) + Overdue.TotalMilliseconds) End("the lock should be over");
+            if (Clock.Ticks > Volatile.Read(ref _deadline) + Overdue.TotalMilliseconds) End("the lock should be over");
 
             // Something was used, but not reported to us: a device that is not locked, or a hook that Windows removed.
             if (!_leaky && Clock.LastInput > input.LastCall + Unseen) input.Check(CheckPatience);
