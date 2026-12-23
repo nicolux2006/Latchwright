@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Latchwright.Core.Locking;
 
 /// <summary>What gets locked. A sub-switch only counts while its main switch is on.</summary>
@@ -12,6 +14,6 @@ public sealed record LockOptions
     /// <summary>Remote control and the on-screen keyboard keep working.</summary>
     public bool AllowOtherPrograms { get; set; } = true;
 
-    public bool LocksMouse => Mouse && (Movement || Clicks || Scrolling);
-    public bool LocksAnything => Keyboard || LocksMouse;
+    [JsonIgnore] public bool LocksMouse => Mouse && (Movement || Clicks || Scrolling);
+    [JsonIgnore] public bool LocksAnything => Keyboard || LocksMouse;
 }

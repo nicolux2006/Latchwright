@@ -1,0 +1,24 @@
+<UserControl x:Class="Latchwright.Settings.HotkeyEditor" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="using:Latchwright.Settings" xmlns:c="using:CommunityToolkit.WinUI.Controls">
+    <StackPanel Spacing="4">
+        <c:SettingsCard x:Name="LockCard" Header="{x:Bind l:S.LockHotkey}" Description="{x:Bind l:S.LockHotkeyHint}">
+            <c:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE765;" /></c:SettingsCard.HeaderIcon>
+            <l:HotkeyBox x:Name="LockBox" />
+        </c:SettingsCard>
+        <c:SettingsCard Header="{x:Bind l:S.Separate}" Description="{x:Bind l:S.SeparateHint}">
+            <c:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE785;" /></c:SettingsCard.HeaderIcon>
+            <ToggleSwitch x:Name="Separate" OnContent="{x:Bind l:S.OnLabel}" OffContent="{x:Bind l:S.OffLabel}" AutomationProperties.Name="{x:Bind l:S.Separate}" Toggled="OnSeparate" />
+        </c:SettingsCard>
+        <c:SettingsCard x:Name="UnlockCard" Header="{x:Bind l:S.UnlockHotkey}">
+            <l:HotkeyBox x:Name="UnlockBox" />
+        </c:SettingsCard>
+        <InfoBar x:Name="VerdictBar" IsClosable="False" Margin="0,4,0,0" />
+        <InfoBar x:Name="ResultBar" IsClosable="False" Margin="0,4,0,0" />
+        <StackPanel x:Name="TryPanel" Spacing="8" Margin="0,12,0,0">
+            <TextBlock Text="{x:Bind l:S.TryHint}" TextWrapping="Wrap" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button x:Name="TryButton" Content="{x:Bind l:S.TryAndApply}" Style="{StaticResource AccentButtonStyle}" Click="OnTry" />
+                <Button x:Name="DiscardButton" Content="{x:Bind l:S.Discard}" Click="OnDiscard" />
+            </StackPanel>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

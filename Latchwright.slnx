@@ -1,5 +1,6 @@
 <Solution>
   <Project Path="src/Latchwright.Agent/Latchwright.Agent.csproj" />
   <Project Path="src/Latchwright.Core/Latchwright.Core.csproj" />
+  <Project Path="src/Latchwright.Settings/Latchwright.Settings.csproj" />
   <Project Path="tests/Latchwright.Core.Tests/Latchwright.Core.Tests.csproj" />
 </Solution>

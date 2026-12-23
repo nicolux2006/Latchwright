@@ -1,6 +1,5 @@
 using Latchwright.Core.Locking;
 using Windows.Win32;
-using Windows.Win32.UI.Input.KeyboardAndMouse;
 
 namespace Latchwright.Agent;
 
@@ -14,9 +13,8 @@ static class Strings
 
     static string T(string en, string de) => German ? de : en;
 
-    static string? LayoutName(uint key) => PInvoke.MapVirtualKey(key, MAP_VIRTUAL_KEY_TYPE.MAPVK_VK_TO_CHAR) is > 0x20 and var c ? char.ToUpperInvariant((char)(c & 0xFFFF)).ToString() : null;
-    public static IReadOnlyList<string> Keys(Hotkey hotkey) => HotkeyText.Keys(hotkey, German, LayoutName);
-    public static string Name(Hotkey hotkey) => HotkeyText.Format(hotkey, German, LayoutName);
+    public static IReadOnlyList<string> Keys(Hotkey hotkey) => HotkeyText.Keys(hotkey, German, KeyboardLayout.Name);
+    public static string Name(Hotkey hotkey) => HotkeyText.Format(hotkey, German, KeyboardLayout.Name);
 
     public static string LockNow => T("Lock now", "Jetzt sperren");
     public static string LockedMenu(Hotkey unlock) => T($"Locked – unlock with {Name(unlock)}", $"Gesperrt – freigeben mit {Name(unlock)}");

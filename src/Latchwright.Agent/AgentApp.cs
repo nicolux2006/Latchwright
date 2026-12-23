@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Latchwright.Agent.Locking;
 using Latchwright.Agent.Shell;
 using Latchwright.Core;
+using Latchwright.Core.Ipc;
 using Latchwright.Core.Locking;
 using Latchwright.Core.Settings;
 using Windows.Win32;
@@ -39,7 +40,14 @@ sealed unsafe class AgentApp
     /// <summary>Registered hotkeys; the number is the id.</summary>
     readonly List<Hotkey> _registered = [];
     Action _onBalloonClick = () => { };
+    readonly SettingsPipe _pipe;
     Hotkey _unlock;
+    Hotkey? _taken;
+    /// <summary>Hotkeys of a running trial.</summary>
+    (Hotkey Lock, Hotkey Unlock)? _candidate;
+    TrialResult _trial;
+    int _activate;
+    bool _showSetup, _recording;
     TimeSpan _countdownEnd;
     bool _leaky;
 
@@ -53,6 +61,7 @@ sealed unsafe class AgentApp
         _window = new MessageWindow(WindowName, OnMessage);
         _tray = new TrayIcon(_window.Handle, TrayMessage);
         _banner = new Banner(_window.Handle) { Theme = _settings.Theme };
+        _pipe = new SettingsPipe(r => _window.Post(() => OnRequest(r)), () => _window.Post(SendState), () => _window.Post(OnSettingsClosed));
         _machine = new LockMachine(_settings.ToSetup(), DevelopmentLimit);
         _input = new InputLock(_window.Handle, HookMessage, start.DryRun, start.TestUnhook);
         _rescue = new Rescue(_window.Handle, _input);
@@ -66,7 +75,8 @@ sealed unsafe class AgentApp
         Guard("autostart", Autostart.RepairPath);
         PInvoke.WTSRegisterSessionNotification(_window.Handle, 0);
         var suspend = PInvoke.RegisterSuspendResumeNotification((HANDLE)(nint)_window.Handle.Value, REGISTER_NOTIFICATION_FLAGS.DEVICE_NOTIFY_WINDOW_HANDLE);
-        if (RegisterHotkeys() is { } taken) Notify(Strings.HotkeyTaken(taken), OpenSettings);
+        RegisterHotkeys();
+        if (_taken is { } taken) Notify(Strings.HotkeyTaken(taken), OpenSettings);
         if (!_start.Background) OpenSettings();
         MessageWindow.RunLoop();
 
@@ -146,8 +156,12 @@ sealed unsafe class AgentApp
                     _settings.ProvenHotkey = p.Unlock;
                     SaveSettings();
                     Log.Write("the release hotkey works");
+                    EndTrial(TrialResult.Succeeded);
                     break;
-                case TrialFailed: Log.Write("trial without the release hotkey"); break;
+                case TrialFailed:
+                    Log.Write("trial without the release hotkey");
+                    EndTrial(TrialResult.Failed);
+                    break;
             }
         }
         _surroundings.Watch(_machine.State is LockState.Countdown or LockState.Arming or LockState.Locked);
@@ -212,17 +226,18 @@ sealed unsafe class AgentApp
         if (thread == "hook") _input.Hang(Hang); else _window.Post(Hang);
     }
 
-    /// <returns>A hotkey that another program uses, or null.</returns>
-    Hotkey? RegisterHotkeys()
+    /// <summary>None while a new hotkey is being recorded, otherwise it would lock instead.</summary>
+    void RegisterHotkeys()
     {
         for (var id = 0; id < _registered.Count; id++) PInvoke.UnregisterHotKey(_window.Handle, id);
         _registered.Clear();
-        Hotkey? taken = null;
-        foreach (var hotkey in new[] { _settings.Hotkey, _settings.EffectiveUnlock }.Distinct())
+        _taken = null;
+        if (_recording) return;
+        var (lockKey, unlockKey) = _candidate ?? (_settings.Hotkey, _settings.EffectiveUnlock);
+        foreach (var hotkey in new[] { lockKey, unlockKey }.Distinct())
             if (PInvoke.RegisterHotKey(_window.Handle, _registered.Count, (HOT_KEY_MODIFIERS)hotkey.Modifiers | HOT_KEY_MODIFIERS.MOD_NOREPEAT, hotkey.Key)) _registered.Add(hotkey);
-            else taken ??= hotkey;
-        if (taken is not null) Log.Write("a hotkey is used by another program");
-        return taken;
+            else _taken ??= hotkey;
+        if (_taken is not null) Log.Write("a hotkey is used by another program");
     }
 
     // --- messages
@@ -303,10 +318,14 @@ sealed unsafe class AgentApp
 
     void SaveSettings() => Guard("saving the settings", () => _store.Save(_settings));
 
-    void ShowStatus() => _tray.Update(_machine.IsLocked, "Latchwright\n" + (
-        _machine.IsLeaky ? Strings.TipLeaky
-        : _machine.IsLocked ? Strings.LockedMenu(_unlock)
-        : _settings.SetupDone ? Strings.TipFree(_settings.Hotkey) : Strings.TipSetup));
+    void ShowStatus()
+    {
+        _tray.Update(_machine.IsLocked, "Latchwright\n" + (
+            _machine.IsLeaky ? Strings.TipLeaky
+            : _machine.IsLocked ? Strings.LockedMenu(_unlock)
+            : _settings.SetupDone ? Strings.TipFree(_settings.Hotkey) : Strings.TipSetup));
+        SendState();
+    }
 
     void Notify(string text, Action onClick)
     {
@@ -324,8 +343,112 @@ sealed unsafe class AgentApp
     {
         // The click on the tray icon gives us the right to bring a window to the front; pass it on.
         PInvoke.AllowSetForegroundWindow(AnyProcess);
+        if (_pipe.Connected)
+        {
+            _activate++;
+            SendState();
+            return;
+        }
+        _pipe.Listen();
         var path = Path.Combine(AppContext.BaseDirectory, "Settings", "Latchwright.Settings.exe");
         if (!File.Exists(path)) { Notify(Strings.SettingsMissing, () => { }); return; }
         Guard("opening the settings window", () => Process.Start(new ProcessStartInfo(path) { UseShellExecute = false })?.Dispose());
+    }
+
+    // --- settings window
+
+    void SendState()
+    {
+        if (!_pipe.Connected) return;
+        _pipe.Send(new PipeState
+        {
+            Settings = _settings,
+            Version = Version,
+            Autostart = Autostart.IsEnabled,
+            State = _machine.State,
+            Leaky = _machine.IsLeaky,
+            Trial = _trial,
+            Taken = _taken,
+            ShowSetup = _showSetup || !_settings.SetupDone,
+            Activate = _activate,
+        });
+    }
+
+    void OnSettingsClosed()
+    {
+        (_showSetup, _trial) = (false, TrialResult.None);
+        SetRecording(false);
+    }
+
+    void OnRequest(PipeRequest r)
+    {
+        Log.Write($"settings window: {r.Command}");
+        Guard(r.Command.ToString(), () => Execute(r));
+        ShowStatus();
+    }
+
+    void Execute(PipeRequest r)
+    {
+        switch (r.Command)
+        {
+            case PipeCommand.SetLock when r.Lock is { Options: { } options } l:
+                (_settings.Lock, _settings.AutoRelease, _settings.ShowMessages, _settings.Hint, _settings.Sound) = (options, l.AutoRelease, l.ShowMessages, l.Hint, l.Sound);
+                _settings.Normalize();
+                SaveSettings();
+                Apply(_machine.Change(_settings.ToSetup(), Clock.Now));
+                break;
+            case PipeCommand.SetGeneral when r.General is { } g:
+                (_settings.Language, _settings.Theme, _settings.AutoUpdate) = (g.Language, g.Theme, g.AutoUpdate);
+                _settings.Normalize();
+                Strings.SetLanguage(_settings.Language);
+                MenuTheme.Apply(_settings.Theme);
+                _banner.Theme = _settings.Theme;
+                SaveSettings();
+                break;
+            case PipeCommand.SetAutostart when r.Flag is { } on: Autostart.Set(on); break;
+            case PipeCommand.Recording when r.Flag is { } on: SetRecording(on); break;
+            case PipeCommand.TryHotkeys when r.Hotkey is { } hotkey: TryHotkeys(hotkey, r.UnlockHotkey ?? hotkey); break;
+            case PipeCommand.LockNow: Apply(_machine.LockNow(Clock.Now)); break;
+            case PipeCommand.ShowSetup: _showSetup = true; break;
+            case PipeCommand.FinishSetup:
+                _showSetup = false;
+                if (_settings.SetupDone) break;
+                _settings.SetupDone = true;
+                SaveSettings();
+                Log.Write("setup finished");
+                Apply(_machine.Change(_settings.ToSetup(), Clock.Now));
+                break;
+            case PipeCommand.OpenLog: Process.Start(new ProcessStartInfo("notepad.exe", [Log.FilePath]) { UseShellExecute = false })?.Dispose(); break;
+        }
+    }
+
+    void SetRecording(bool on)
+    {
+        if (on) _trial = TrialResult.None;
+        if (on == _recording) return;
+        _recording = on;
+        RegisterHotkeys();
+    }
+
+    /// <summary>New hotkeys are saved only after they released a short lock.</summary>
+    void TryHotkeys(Hotkey lockKey, Hotkey unlockKey)
+    {
+        if (!_machine.IsIdle) return;
+        SetRecording(false);
+        if (!new[] { lockKey, unlockKey }.All(HotkeyCheck.IsUsable)) { _trial = TrialResult.Refused; return; }
+        _candidate = (lockKey, unlockKey);
+        RegisterHotkeys();
+        if (_taken is not null) { EndTrial(TrialResult.Taken); return; }
+        _trial = TrialResult.Running;
+        Apply(_machine.Try(lockKey, unlockKey, Clock.Now));
+    }
+
+    void EndTrial(TrialResult result)
+    {
+        // The first lock after a skipped setup is a trial as well, with the saved hotkeys.
+        _trial = result;
+        if (_candidate is null) return;
+        _candidate = null;
+        RegisterHotkeys();
     }
 }

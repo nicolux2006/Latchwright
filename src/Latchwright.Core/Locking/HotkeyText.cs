@@ -36,7 +36,7 @@ public static class HotkeyText
         0x25 => "←", 0x26 => "↑", 0x27 => "→", 0x28 => "↓",
         0x2C => german ? "Druck" : "Print Screen",
         0x2D => german ? "Einfg" : "Insert",
-        0x2E => german ? "Entf" : "Delete",
+        0x2E => german ? "Entf" : "Del",
         0x6A => "Num *", 0x6B => "Num +", 0x6D => "Num -", 0x6E => german ? "Num ," : "Num .", 0x6F => "Num /",
         _ => layoutName(key) is { Length: > 0 } name ? name : (german ? "Taste " : "Key ") + key,
     };

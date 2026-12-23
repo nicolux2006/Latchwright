@@ -19,7 +19,6 @@ DrawText
 DwmSetWindowAttribute
 EndMenu
 EndPaint
-EnumFontFamiliesEx
 FillRect
 FindWindow
 GetAsyncKeyState
@@ -31,7 +30,6 @@ GetDC
 GetDpiForMonitor
 GetDpiForSystem
 GetForegroundWindow
-GetKeyNameText
 GetLastInputInfo
 GetMessage
 GetModuleHandle
@@ -39,14 +37,12 @@ GetMonitorInfo
 GetSidSubAuthority
 GetSidSubAuthorityCount
 GetSystemMetricsForDpi
-GetTextExtentPoint32
 GetTokenInformation
 GetUserDefaultUILanguage
 GetWindowThreadProcessId
 InvalidateRect
 KBDLLHOOKSTRUCT
 KillTimer
-MapVirtualKey
 MonitorFromWindow
 MSLLHOOKSTRUCT
 OpenProcess

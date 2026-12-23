@@ -1,0 +1,62 @@
+<UserControl x:Class="Latchwright.Settings.Pages.LockPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:l="using:Latchwright.Settings" xmlns:c="using:CommunityToolkit.WinUI.Controls">
+    <StackPanel Style="{StaticResource PageStack}">
+        <TextBlock Text="{x:Bind l:S.Lock}" Style="{StaticResource PageTitle}" />
+        <InfoBar x:Name="NothingBar" Severity="Warning" IsClosable="False" Message="{x:Bind l:S.NothingToLock}" />
+        <c:SettingsExpander Header="{x:Bind l:S.Keyboard}" Description="{x:Bind l:S.KeyboardHint}" IsExpanded="True">
+            <c:SettingsExpander.HeaderIcon><FontIcon Glyph="&#xE765;" /></c:SettingsExpander.HeaderIcon>
+            <ToggleSwitch x:Name="Keyboard" OnContent="{x:Bind l:S.OnLabel}" OffContent="{x:Bind l:S.OffLabel}" AutomationProperties.Name="{x:Bind l:S.Keyboard}" Toggled="OnChanged" />
+            <c:SettingsExpander.Items>
+                <c:SettingsCard x:Name="MediaKeysCard" Header="{x:Bind l:S.MediaKeys}">
+                    <ToggleSwitch x:Name="MediaKeys" OnContent="{x:Bind l:S.OnLabel}" OffContent="{x:Bind l:S.OffLabel}" AutomationProperties.Name="{x:Bind l:S.MediaKeys}" Toggled="OnChanged" />
+                </c:SettingsCard>
+            </c:SettingsExpander.Items>
+        </c:SettingsExpander>
+        <c:SettingsExpander Header="{x:Bind l:S.Mouse}" Description="{x:Bind l:S.MouseHint}" IsExpanded="True">
+            <c:SettingsExpander.HeaderIcon><FontIcon Glyph="&#xE962;" /></c:SettingsExpander.HeaderIcon>
+            <ToggleSwitch x:Name="Mouse" OnContent="{x:Bind l:S.OnLabel}" OffContent="{x:Bind l:S.OffLabel}" AutomationProperties.Name="{x:Bind l:S.Mouse}" Toggled="OnChanged" />
+            <c:SettingsExpander.Items>
+                <c:SettingsCard x:Name="MovementCard" Header="{x:Bind l:S.Movement}">
+                    <ToggleSwitch x:Name="Movement" OnContent="{x:Bind l:S.OnLabel}" OffContent="{x:Bind l:S.OffLabel}" AutomationProperties.Name="{x:Bind l:S.Movement}" Toggled="OnChanged" />
+                </c:SettingsCard>
+                <c:SettingsCard x:Name="ClicksCard" Header="{x:Bind l:S.Clicks}">
+                    <ToggleSwitch x:Name="Clicks" OnContent="{x:Bind l:S.OnLabel}" OffContent="{x:Bind l:S.OffLabel}" AutomationProperties.Name="{x:Bind l:S.Clicks}" Toggled="OnChanged" />
+                </c:SettingsCard>
+                <c:SettingsCard x:Name="ScrollingCard" Header="{x:Bind l:S.Scrolling}">
+                    <ToggleSwitch x:Name="Scrolling" OnContent="{x:Bind l:S.OnLabel}" OffContent="{x:Bind l:S.OffLabel}" AutomationProperties.Name="{x:Bind l:S.Scrolling}" Toggled="OnChanged" />
+                </c:SettingsCard>
+            </c:SettingsExpander.Items>
+        </c:SettingsExpander>
+        <c:SettingsCard Header="{x:Bind l:S.AllowOthers}" Description="{x:Bind l:S.AllowOthersHint}">
+            <c:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE8AF;" /></c:SettingsCard.HeaderIcon>
+            <ToggleSwitch x:Name="AllowOthers" OnContent="{x:Bind l:S.OnLabel}" OffContent="{x:Bind l:S.OffLabel}" AutomationProperties.Name="{x:Bind l:S.AllowOthers}" Toggled="OnChanged" />
+        </c:SettingsCard>
+        <TextBlock Text="{x:Bind l:S.AutoReleaseSection}" Style="{StaticResource SectionTitle}" />
+        <c:SettingsCard Header="{x:Bind l:S.AutoRelease}" Description="{x:Bind l:S.AutoReleaseHint}">
+            <c:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE916;" /></c:SettingsCard.HeaderIcon>
+            <ComboBox x:Name="AutoRelease" MinWidth="160" AutomationProperties.Name="{x:Bind l:S.AutoRelease}" SelectionChanged="OnChoice" />
+        </c:SettingsCard>
+        <TextBlock Text="{x:Bind l:S.Messages}" Style="{StaticResource SectionTitle}" />
+        <c:SettingsCard Header="{x:Bind l:S.ShowMessages}" Description="{x:Bind l:S.ShowMessagesHint}">
+            <c:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE8BD;" /></c:SettingsCard.HeaderIcon>
+            <ToggleSwitch x:Name="ShowMessages" OnContent="{x:Bind l:S.OnLabel}" OffContent="{x:Bind l:S.OffLabel}" AutomationProperties.Name="{x:Bind l:S.ShowMessages}" Toggled="OnChanged" />
+        </c:SettingsCard>
+        <c:SettingsCard Header="{x:Bind l:S.Hint}" Description="{x:Bind l:S.HintHint}">
+            <c:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE946;" /></c:SettingsCard.HeaderIcon>
+            <ToggleSwitch x:Name="Hint" OnContent="{x:Bind l:S.OnLabel}" OffContent="{x:Bind l:S.OffLabel}" AutomationProperties.Name="{x:Bind l:S.Hint}" Toggled="OnChanged" />
+        </c:SettingsCard>
+        <c:SettingsCard Header="{x:Bind l:S.Sound}" Description="{x:Bind l:S.SoundHint}">
+            <c:SettingsCard.HeaderIcon><FontIcon Glyph="&#xE767;" /></c:SettingsCard.HeaderIcon>
+            <ToggleSwitch x:Name="Sound" OnContent="{x:Bind l:S.OnLabel}" OffContent="{x:Bind l:S.OffLabel}" AutomationProperties.Name="{x:Bind l:S.Sound}" Toggled="OnChanged" />
+        </c:SettingsCard>
+        <TextBlock Text="{x:Bind l:S.Limits}" Style="{StaticResource SectionTitle}" />
+        <c:SettingsExpander Header="{x:Bind l:S.LimitsTitle}" Description="{x:Bind l:S.LimitsHint}">
+            <c:SettingsExpander.HeaderIcon><FontIcon Glyph="&#xE7BA;" /></c:SettingsExpander.HeaderIcon>
+            <c:SettingsExpander.Items>
+                <c:SettingsCard Header="{x:Bind l:S.LimitAdmin}" Description="{x:Bind l:S.LimitAdminHint}" />
+                <c:SettingsCard Header="{x:Bind l:S.LimitGames}" Description="{x:Bind l:S.LimitGamesHint}" />
+                <c:SettingsCard Header="{x:Bind l:S.LimitTouch}" Description="{x:Bind l:S.LimitTouchHint}" />
+                <c:SettingsCard Header="{x:Bind l:S.LimitKeys}" Description="{x:Bind l:S.LimitKeysHint}" />
+            </c:SettingsExpander.Items>
+        </c:SettingsExpander>
+    </StackPanel>
+</UserControl>
