@@ -5,6 +5,7 @@ using Latchwright.Core;
 using Latchwright.Core.Ipc;
 using Latchwright.Core.Locking;
 using Latchwright.Core.Settings;
+using Latchwright.Core.Updates;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.UI.Input.KeyboardAndMouse;
@@ -22,9 +23,10 @@ sealed unsafe class AgentApp
     static readonly TimeSpan? DevelopmentLimit = TimeSpan.FromSeconds(60);
 
     const uint TrayMessage = PInvoke.WM_APP + 2, HookMessage = PInvoke.WM_APP + 3, KeySelect = PInvoke.NIN_SELECT + 1, AnyProcess = uint.MaxValue;
-    const nuint LockTimer = 1, KeysTimer = 2, CountdownTimer = 3;
+    const nuint LockTimer = 1, KeysTimer = 2, CountdownTimer = 3, UpdateTimer = 4;
     const uint KeysMs = 10;
-    static readonly TimeSpan ShortMessage = TimeSpan.FromSeconds(2), LongMessage = TimeSpan.FromSeconds(5), CountdownStep = TimeSpan.FromSeconds(1);
+    static readonly TimeSpan ShortMessage = TimeSpan.FromSeconds(2), LongMessage = TimeSpan.FromSeconds(5), CountdownStep = TimeSpan.FromSeconds(1),
+        UpdateInterval = TimeSpan.FromDays(1), InstallRetry = TimeSpan.FromMinutes(15);
 
     readonly StartOptions _start;
     readonly SettingsStore _store = new(Path.Combine(Log.Folder, "settings.json"));
@@ -50,6 +52,8 @@ sealed unsafe class AgentApp
     bool _showSetup, _recording;
     TimeSpan _countdownEnd;
     bool _leaky;
+    UpdatePhase _update;
+    Version? _updateVersion;
 
     public AgentApp(StartOptions start)
     {
@@ -78,6 +82,10 @@ sealed unsafe class AgentApp
         RegisterHotkeys();
         if (_taken is { } taken) Notify(Strings.HotkeyTaken(taken), OpenSettings);
         if (!_start.Background) OpenSettings();
+        // Posted, so it also proves that the message loop runs.
+        _window.Post(Updater.MarkStarted);
+        ReadStoredUpdate();
+        ScheduleUpdate(Updater.FirstCheck);
         MessageWindow.RunLoop();
 
         _input.Remove();
@@ -88,7 +96,7 @@ sealed unsafe class AgentApp
         Log.Write("exit");
     }
 
-    static string Version => typeof(AgentApp).Assembly.GetName().Version!.ToString(3);
+    static string Version => Updater.Current.ToString(3);
 
     // --- state machine
 
@@ -226,13 +234,13 @@ sealed unsafe class AgentApp
         if (thread == "hook") _input.Hang(Hang); else _window.Post(Hang);
     }
 
-    /// <summary>None while a new hotkey is being recorded, otherwise it would lock instead.</summary>
+    /// <summary>None while a new hotkey is being recorded, otherwise it would lock instead, and none while an update ends this program.</summary>
     void RegisterHotkeys()
     {
         for (var id = 0; id < _registered.Count; id++) PInvoke.UnregisterHotKey(_window.Handle, id);
         _registered.Clear();
         _taken = null;
-        if (_recording) return;
+        if (_recording || _update == UpdatePhase.Installing) return;
         var (lockKey, unlockKey) = _candidate ?? (_settings.Hotkey, _settings.EffectiveUnlock);
         foreach (var hotkey in new[] { lockKey, unlockKey }.Distinct())
             if (PInvoke.RegisterHotKey(_window.Handle, _registered.Count, (HOT_KEY_MODIFIERS)hotkey.Modifiers | HOT_KEY_MODIFIERS.MOD_NOREPEAT, hotkey.Key)) _registered.Add(hotkey);
@@ -292,6 +300,10 @@ sealed unsafe class AgentApp
                 break;
             case KeysTimer: if (AllKeysUp()) PInvoke.KillTimer(_window.Handle, KeysTimer); break;
             case CountdownTimer: ShowCountdownStep(); break;
+            case UpdateTimer:
+                PInvoke.KillTimer(_window.Handle, UpdateTimer);
+                OnUpdateTimer();
+                break;
             case Banner.HideTimer: _banner.Hide(); break;
             case Banner.FadeTimer: _banner.OnFade(); break;
         }
@@ -305,7 +317,7 @@ sealed unsafe class AgentApp
         if (_settings.SetupDone)
         {
             // Only the hotkey releases, even if the mouse is free.
-            entries.Add(_machine.IsLocked ? new(Strings.LockedMenu(_unlock)) : new(Strings.LockNow, () => Apply(_machine.LockNow(Clock.Now))));
+            entries.Add(_machine.IsLocked ? new(Strings.LockedMenu(_unlock)) : new(Strings.LockNow, _update == UpdatePhase.Installing ? null : () => Apply(_machine.LockNow(Clock.Now))));
             entries.Add(new(null));
         }
         entries.Add(new(_settings.SetupDone ? Strings.Settings : Strings.ContinueSetup, OpenSettings, Default: true));
@@ -355,6 +367,88 @@ sealed unsafe class AgentApp
         Guard("opening the settings window", () => Process.Start(new ProcessStartInfo(path) { UseShellExecute = false })?.Dispose());
     }
 
+    // --- updates
+
+    void ScheduleUpdate(TimeSpan delay)
+    {
+        if (_settings is { SetupDone: true, AutoUpdate: true }) PInvoke.SetTimer(_window.Handle, UpdateTimer, (uint)delay.TotalMilliseconds, null);
+        else PInvoke.KillTimer(_window.Handle, UpdateTimer);
+    }
+
+    void ReadStoredUpdate()
+    {
+        _updateVersion = Updater.Pending();
+        if (_updateVersion is { } version) _update = Updater.HasFailed(version) ? UpdatePhase.RolledBack : UpdatePhase.Ready;
+    }
+
+    void OnUpdateTimer()
+    {
+        if (!_settings.AutoUpdate) return;
+        if (_update == UpdatePhase.Ready) InstallAtGoodMoment();
+        else CheckForUpdate();
+        ShowStatus();
+    }
+
+    void CheckForUpdate()
+    {
+        if (_update is UpdatePhase.Checking or UpdatePhase.Installing) return;
+        _update = UpdatePhase.Checking;
+        ScheduleUpdate(UpdateInterval);
+        Process? process = null;
+        Guard("update check", () => process = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, ["--update-check"]) { UseShellExecute = false }));
+        if (process is null) { _update = UpdatePhase.Failed; return; }
+        WhenExited(process, code => CheckFinished((Updater.Result)code));
+    }
+
+    /// <summary>Runs the action with the exit code on this thread.</summary>
+    void WhenExited(Process process, Action<int> action) => new Thread(() =>
+    {
+        process.WaitForExit();
+        var code = process.ExitCode;
+        process.Dispose();
+        _window.Post(() => action(code));
+    }) { IsBackground = true }.Start();
+
+    void CheckFinished(Updater.Result result)
+    {
+        _updateVersion = null;
+        _update = result == Updater.Result.UpToDate ? UpdatePhase.UpToDate : UpdatePhase.Failed;
+        if (result == Updater.Result.Ready) ReadStoredUpdate();
+        Log.Write($"update check: {_update} {_updateVersion?.ToString(3)}");
+        if (_update == UpdatePhase.Ready && _settings.AutoUpdate) InstallAtGoodMoment();
+        ShowStatus();
+    }
+
+    /// <summary>Without asking: not during a lock, while the settings are open or with a low battery.</summary>
+    void InstallAtGoodMoment()
+    {
+        ScheduleUpdate(InstallRetry);
+        if (InstallGate.IsOpen(_pipe.Connected, _machine.IsIdle, Clock.OnBattery, Clock.BatteryPercent)) Install(showSettings: false);
+        else Log.Write("update waits for a better moment");
+    }
+
+    void Install(bool showSettings)
+    {
+        if (_update is not (UpdatePhase.Ready or UpdatePhase.RolledBack or UpdatePhase.LowBattery) || _updateVersion is null || !_machine.IsIdle) return;
+        if (!InstallGate.HasPower(Clock.OnBattery, Clock.BatteryPercent)) { _update = UpdatePhase.LowBattery; return; }
+        // From here on nothing may lock: ending this program would release it.
+        _update = UpdatePhase.Installing;
+        RegisterHotkeys();
+        ShowStatus();
+        var process = Updater.Begin(_updateVersion, showSettings);
+        if (process is null) { _update = UpdatePhase.Failed; RegisterHotkeys(); return; }
+        // Normally this program ends long before. Otherwise nothing was changed and it may try again.
+        WhenExited(process, _ =>
+        {
+            Log.Write("the update did not begin");
+            _update = UpdatePhase.Failed;
+            ReadStoredUpdate();
+            RegisterHotkeys();
+            ScheduleUpdate(InstallRetry);
+            ShowStatus();
+        });
+    }
+
     // --- settings window
 
     void SendState()
@@ -370,6 +464,8 @@ sealed unsafe class AgentApp
             Trial = _trial,
             Taken = _taken,
             ShowSetup = _showSetup || !_settings.SetupDone,
+            Update = _update,
+            UpdateVersion = _updateVersion?.ToString(3),
             Activate = _activate,
         });
     }
@@ -398,17 +494,19 @@ sealed unsafe class AgentApp
                 Apply(_machine.Change(_settings.ToSetup(), Clock.Now));
                 break;
             case PipeCommand.SetGeneral when r.General is { } g:
+                var auto = _settings.AutoUpdate;
                 (_settings.Language, _settings.Theme, _settings.AutoUpdate) = (g.Language, g.Theme, g.AutoUpdate);
                 _settings.Normalize();
                 Strings.SetLanguage(_settings.Language);
                 MenuTheme.Apply(_settings.Theme);
                 _banner.Theme = _settings.Theme;
                 SaveSettings();
+                if (g.AutoUpdate != auto) ScheduleUpdate(Updater.FirstCheck);
                 break;
             case PipeCommand.SetAutostart when r.Flag is { } on: Autostart.Set(on); break;
             case PipeCommand.Recording when r.Flag is { } on: SetRecording(on); break;
             case PipeCommand.TryHotkeys when r.Hotkey is { } hotkey: TryHotkeys(hotkey, r.UnlockHotkey ?? hotkey); break;
-            case PipeCommand.LockNow: Apply(_machine.LockNow(Clock.Now)); break;
+            case PipeCommand.LockNow when _update != UpdatePhase.Installing: Apply(_machine.LockNow(Clock.Now)); break;
             case PipeCommand.ShowSetup: _showSetup = true; break;
             case PipeCommand.FinishSetup:
                 _showSetup = false;
@@ -416,8 +514,11 @@ sealed unsafe class AgentApp
                 _settings.SetupDone = true;
                 SaveSettings();
                 Log.Write("setup finished");
+                ScheduleUpdate(Updater.FirstCheck);
                 Apply(_machine.Change(_settings.ToSetup(), Clock.Now));
                 break;
+            case PipeCommand.CheckUpdate: CheckForUpdate(); break;
+            case PipeCommand.InstallUpdate: Install(showSettings: true); break;
             case PipeCommand.OpenLog: Process.Start(new ProcessStartInfo("notepad.exe", [Log.FilePath]) { UseShellExecute = false })?.Dispose(); break;
         }
     }
@@ -433,7 +534,7 @@ sealed unsafe class AgentApp
     /// <summary>New hotkeys are saved only after they released a short lock.</summary>
     void TryHotkeys(Hotkey lockKey, Hotkey unlockKey)
     {
-        if (!_machine.IsIdle) return;
+        if (!_machine.IsIdle || _update == UpdatePhase.Installing) return;
         SetRecording(false);
         if (!new[] { lockKey, unlockKey }.All(HotkeyCheck.IsUsable)) { _trial = TrialResult.Refused; return; }
         _candidate = (lockKey, unlockKey);

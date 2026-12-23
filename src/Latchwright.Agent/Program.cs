@@ -4,6 +4,8 @@ AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Write($"fatal: {e.Ex
 
 switch (args)
 {
+    case ["--update-check"]: return Updater.Check();
+    case ["--update-apply", var target, var version, .. var rest]: return Updater.Apply(target, version, rest.Contains("--show"));
     case ["--quit"]: return RunningAgent.Quit();
     case ["--kill"]: return RunningAgent.Kill();
     case ["--uninstall"]:
@@ -14,6 +16,10 @@ switch (args)
 // Services have no desktop.
 using (var self = System.Diagnostics.Process.GetCurrentProcess()) if (self.SessionId == 0) return 5;
 
+#if UPDATE_TEST
+// Marks the version that build/Test-Update.ps1 uses to test going back.
+if (File.Exists(Path.Combine(AppContext.BaseDirectory, "Settings", "broken"))) return 9;
+#endif
 var start = StartOptions.Parse(args);
 using var single = new Mutex(false, RunningAgent.MutexName);
 bool free;

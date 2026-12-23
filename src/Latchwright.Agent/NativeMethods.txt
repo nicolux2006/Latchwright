@@ -37,6 +37,7 @@ GetMonitorInfo
 GetSidSubAuthority
 GetSidSubAuthorityCount
 GetSystemMetricsForDpi
+GetSystemPowerStatus
 GetTokenInformation
 GetUserDefaultUILanguage
 GetWindowThreadProcessId

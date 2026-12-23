@@ -141,6 +141,7 @@ public static class S
         UpdatePhase.Ready => T($"Version {s.UpdateVersion} is ready to install. Latchwright restarts for this.", $"Version {s.UpdateVersion} ist bereit zur Installation. Latchwright startet dafür neu."),
         UpdatePhase.Installing => T($"Installing version {s.UpdateVersion}…", $"Version {s.UpdateVersion} wird installiert…"),
         UpdatePhase.RolledBack => T($"Version {s.UpdateVersion} did not start. The previous version was restored.", $"Version {s.UpdateVersion} ließ sich nicht starten. Die vorige Version wurde wiederhergestellt."),
+        UpdatePhase.LowBattery => T("The battery is below 20 %. Plug in the charger first.", "Der Akku ist unter 20 %. Schließe zuerst das Ladegerät an."),
         UpdatePhase.Failed => T("That did not work. Details are in the log.", "Das hat nicht geklappt. Details stehen im Protokoll."),
         _ => T("Asks GitHub for a new version", "Fragt bei GitHub nach einer neuen Version"),
     };

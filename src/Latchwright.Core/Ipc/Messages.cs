@@ -24,7 +24,7 @@ public sealed record GeneralSettings(string? Language, string? Theme, bool AutoU
 
 public enum TrialResult { None, Running, Succeeded, Failed, Taken, Refused }
 
-public enum UpdatePhase { Unknown, Checking, UpToDate, Ready, Installing, Failed, RolledBack }
+public enum UpdatePhase { Unknown, Checking, UpToDate, Ready, Installing, Failed, RolledBack, LowBattery }
 
 /// <summary>From the agent to the settings window: always the complete state.</summary>
 public sealed class PipeState

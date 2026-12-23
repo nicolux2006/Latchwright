@@ -18,7 +18,7 @@ public sealed partial class UpdatesPage : UserControl, IStateView
         AutoUpdate.IsOn = s.Settings.AutoUpdate;
         UpdateCard.Description = S.UpdateState(s);
         Check.IsEnabled = s.Update is not (UpdatePhase.Checking or UpdatePhase.Installing);
-        Install.Visibility = Ui.Show(s.Update is UpdatePhase.Ready or UpdatePhase.RolledBack);
+        Install.Visibility = Ui.Show(s.Update is UpdatePhase.Ready or UpdatePhase.RolledBack or UpdatePhase.LowBattery);
         Install.Content = s.Update == UpdatePhase.RolledBack ? S.TryAgain : S.InstallNow;
         _applying = false;
     }
