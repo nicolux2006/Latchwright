@@ -14,3 +14,4 @@
 12. **Lost hooks are found by asking, not by guessing.** If Windows reports input that no hook saw, the agent sends an event without effect through the hooks. If it does not arrive, the hooks are installed again; after three times the lock ends.
 13. **A second thread watches every lock** once a second. If the window or the hook thread hangs, or a lock lasts longer than it should, it ends the program. While nothing is locked it sleeps.
 14. **`--dry-run` runs everything without holding input back.** `build/Test-Agent.ps1` uses it, so the automatic test never locks the computer. It does not prove that real keys are locked; that takes tests by hand.
+15. **Volume and media keys are locked even if a program sends them.** Keyboard software such as Logi Options+ sends them on behalf of the keyboard, and Windows does not tell the difference. Remote control therefore cannot use these keys during a lock.

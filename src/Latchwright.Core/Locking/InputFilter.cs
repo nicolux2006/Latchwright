@@ -42,7 +42,8 @@ public sealed class InputFilter(LockOptions options, Hotkey unlock, IEnumerable<
     public Decision Key(uint key, bool down, bool injected)
     {
         // The hotkey of a remote user reaches RegisterHotKey, because these events are passed on.
-        if (injected && _options.AllowOtherPrograms) return default;
+        // Keyboard software often sends the volume keys itself, so they count as pressed by hand.
+        if (injected && _options.AllowOtherPrograms && !(_options is { Keyboard: true, MediaKeys: true } && IsMediaKey(key))) return default;
         if (!down) return Up(key);
         if (!Locked) return new(_swallowed.Contains(key));
 
