@@ -21,6 +21,7 @@ public static class Ui {
   [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr dc, uint flags);
   [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, IntPtr extra);
   public static void Keys(params byte[] keys) { foreach (var k in keys) keybd_event(k, 0, 0, IntPtr.Zero); System.Threading.Thread.Sleep(60); Array.Reverse(keys); foreach (var k in keys) keybd_event(k, 0, 2, IntPtr.Zero); }
+  [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr c);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
@@ -55,14 +56,18 @@ function Get-Of($type) { $script:root.FindAll($T::Descendants, [Windows.Automati
 function Press($e) { $e.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
 function Switch-It($e) { $e.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle() }
 function Save-Picture($name, $window = $script:window) {
-    Start-Sleep -Milliseconds 450
+    # Long enough for the arrows of the expanders to stop turning.
+    Start-Sleep -Milliseconds 700
     $size = [Ui]::Size($window)
     $bitmap = [Drawing.Bitmap]::new($size[0], $size[1])
     $graphics = [Drawing.Graphics]::FromImage($bitmap)
     $dc = $graphics.GetHdc()
     [void][Ui]::PrintWindow($window, $dc, 2)
     $graphics.ReleaseHdc($dc); $graphics.Dispose()
-    $bitmap.Save((Join-Path (Resolve-Path $Pictures) "$name-$Language-$Theme.png")); $bitmap.Dispose()
+    # Without the invisible frame around the window.
+    $frame = [int](8 * [Ui]::GetDpiForWindow($window) / 96)
+    $visible = $bitmap.Clone([Drawing.Rectangle]::new($frame, 0, $size[0] - 2 * $frame, $size[1] - $frame), $bitmap.PixelFormat)
+    $visible.Save((Join-Path (Resolve-Path $Pictures) "$name-$Language-$Theme.png")); $visible.Dispose(); $bitmap.Dispose()
 }
 function Get-Settings { Get-Process Latchwright.Settings -ErrorAction Ignore | Where-Object Path -eq (Join-Path (Split-Path $Exe) 'Settings\Latchwright.Settings.exe') }
 # Everything that can be operated needs a name for screen readers.

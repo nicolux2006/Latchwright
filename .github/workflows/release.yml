@@ -20,8 +20,10 @@ jobs:
       - run: dotnet run --project tests/Latchwright.Core.Tests -c Release
       - name: Install Inno Setup
         run: if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
-      - run: ./build/Build-Release.ps1 -Arch ${{ matrix.arch }} -Version ($env:GITHUB_REF_TYPE -eq "tag" ? ($env:GITHUB_REF_NAME -replace "^v") : "")
-        shell: pwsh
+      - shell: pwsh
+        run: |
+          $version = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME -replace "^v" }
+          ./build/Build-Release.ps1 -Arch ${{ matrix.arch }} -Version $version
       - name: Scan with Microsoft Defender
         shell: pwsh
         run: |
