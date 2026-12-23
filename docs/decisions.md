@@ -1,0 +1,12 @@
+# Technical decisions
+
+1. **A lock ends only through the release hotkey**, not through the tray icon, even if the mouse is free. Exceptions that nobody can switch off: Ctrl+Alt+Del and everything else that makes Windows switch to its secure desktop (UAC prompts included), lock screen, sign-out, standby and session change.
+2. **Default hotkey Ctrl+Alt+Shift+L.** Four keys are hard to hit by accident, and Windows does not use them. Known overlap: JetBrains programs use it to reformat code.
+3. **Two pure parts without Win32.** `InputFilter` decides about single events inside the hooks; `LockMachine` controls the course of a lock with virtual time. Tests drive both through a simulated desk that compares the keys really down with those Windows believes to be down.
+4. **The filter releases by itself.** It runs on the hook thread and stops discarding as soon as it sees the hotkey, whatever the rest of the program does.
+5. **A press and its release share their fate.** Keys pressed before the lock are released visibly, keys pressed during the lock invisibly. So no key stays down for Windows. An unknown release always gets through.
+6. **The hooks stay after the release** until the keys of the hotkey are up, at most 5 s.
+7. **A hotkey is saved only after it released a trial of 10 s.** If the setup was skipped, the first lock is that trial.
+8. **AltGr counts as Ctrl+Alt**, as in `RegisterHotKey`. Combinations that type a character with it cause a warning.
+9. **Touch and pen are not locked in version 1.** There was no device to test it with.
+10. **Releases are signed on the maintainer's computer** with a key of their own, as in Dockwright and Pixelwright. Access to the GitHub account alone is not enough to push an update.

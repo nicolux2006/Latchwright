@@ -1,0 +1,15 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <Version>0.1.0</Version>
+    <Authors>Nicolux2006</Authors>
+    <Description>A small Windows tray app that locks mouse and keyboard with a hotkey.</Description>
+    <Product>Latchwright</Product>
+    <Copyright>Copyright (c) 2026 Nico Pahatz</Copyright>
+    <DefineConstants Condition="'$(UpdateTest)' == 'true'">$(DefineConstants);UPDATE_TEST</DefineConstants>
+  </PropertyGroup>
+</Project>
