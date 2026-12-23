@@ -10,3 +10,7 @@
 8. **AltGr counts as Ctrl+Alt**, as in `RegisterHotKey`. Combinations that type a character with it cause a warning.
 9. **Touch and pen are not locked in version 1.** There was no device to test it with.
 10. **Releases are signed on the maintainer's computer** with a key of their own, as in Dockwright and Pixelwright. Access to the GitHub account alone is not enough to push an update.
+11. **"Exit" in the tray menu is disabled while something is locked**, because ending the program would release the lock. Task Manager and the installer can still end it, and that always releases.
+12. **Lost hooks are found by asking, not by guessing.** If Windows reports input that no hook saw, the agent sends an event without effect through the hooks. If it does not arrive, the hooks are installed again; after three times the lock ends.
+13. **A second thread watches every lock** once a second. If the window or the hook thread hangs, or a lock lasts longer than it should, it ends the program. While nothing is locked it sleeps.
+14. **`--dry-run` runs everything without holding input back.** `build/Test-Agent.ps1` uses it, so the automatic test never locks the computer. It does not prove that real keys are locked; that takes tests by hand.

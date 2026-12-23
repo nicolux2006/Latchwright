@@ -14,3 +14,4 @@ jobs:
         with:
           global-json-file: global.json
       - run: dotnet run --project tests/Latchwright.Core.Tests -c Release
+      - run: dotnet build src/Latchwright.Agent -c Release
