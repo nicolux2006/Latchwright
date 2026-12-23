@@ -11,12 +11,12 @@ sealed unsafe class ProbeWindow : Form, IMessageFilter
     static readonly Test[] Tests =
     [
         new("exit", "1  Notausstieg", "Sperrt Tastatur und Maus.\nDrücke Strg+Alt+Entf, danach Esc oder „Abbrechen“.\nPrüfe: Geht danach alles wieder?"),
-        new("hotkey", "2  Kürzel", "Sperrt Tastatur und Maus.\nTippe und klicke kurz herum (eingebaute und externe Tastatur, Maus, Touchpad).\nDrücke dann Strg+Alt+Umschalt+L."),
+        new("hotkey", "2  Kürzel", "Sperrt Tastatur und Maus.\nTippe, klicke links und rechts und drehe das Mausrad.\nDrücke dann Strg+Alt+Umschalt+L."),
         new("kill", "3  Hartes Beenden", "Sperrt Tastatur und Maus.\nBewege die Maus. Nach 5 Sekunden wird das Testprogramm hart beendet.\nPrüfe: Geht danach alles wieder?", KillEarly: true),
         new("touchpad", "4  Touchpad", "Sperrt nur Maus und Touchpad.\nProbiere: Zeiger, Tippen, Scrollen und Zoomen mit zwei Fingern, Wischen mit drei und vier Fingern.\nMerke dir, was trotzdem ging."),
         new("special", "5  Sondertasten", "Sperrt nur die Tastatur.\nProbiere: Windows, Win+G, Lautstärke, Helligkeit (Fn), Copilot-Taste. Ganz zuletzt Win+L (dann neu anmelden).\nMerke dir, was trotzdem ging."),
-        new("elevated", "6  Adminfenster", "Vorher öffnen: Terminal oder Editor „Als Administrator“.\nSperrt nur die Tastatur. Klicke in das Adminfenster und tippe ein paar Zeichen.\nMerke dir, ob sie ankamen."),
-        new("hang", "7  Hook-Ausfall", "Sperrt nur die Tastatur, das Testprogramm stellt sich dabei absichtlich tot.\nTippe durchgehend beliebige Buchstaben, bis die Zeit um ist. Tasten können verzögert reagieren."),
+        new("elevated", "6  Adminfenster", "ZUERST ein Terminal „Als Administrator“ öffnen, UAC bestätigen, dann erst hier starten.\nKlicke danach in das Adminfenster: Erst dann beginnt die Sperre der Tastatur. Tippe dort.\nMerke dir, ob sie ankamen."),
+        new("hang", "7  Hook-Ausfall", "Sperrt nur die Tastatur, das Testprogramm stellt sich dabei absichtlich tot.\nDieses Fenster vorne lassen, keine Maus. Tippe durchgehend beliebige Buchstaben, bis die Zeit um ist. Tasten können verzögert reagieren."),
     ];
 
     readonly string _log;
@@ -87,6 +87,12 @@ sealed unsafe class ProbeWindow : Form, IMessageFilter
         {
             var left = Countdown - _clock.ElapsedMilliseconds;
             if (left > 0) { _status.Text = $"Sperre in {left / 1000 + 1} s – Tasten und Maus loslassen"; return; }
+            if (_test.Mode == "elevated" && IsElevated(GetForegroundWindow()) != true)
+            {
+                if (left < -60_000) { _timer.Stop(); _test = null; Idle("Kein Adminfenster vorne, Test 6 abgebrochen."); return; }
+                _status.Text = "Klicke jetzt in das Adminfenster – dann beginnt die Sperre";
+                return;
+            }
             Launch(_test);
             _clock.Restart();
             return;

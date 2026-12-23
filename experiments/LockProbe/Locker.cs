@@ -12,8 +12,8 @@ static class Locker
     public const int LimitMs = 15_000;
     static readonly long Start = Environment.TickCount64;
     static readonly bool[] Down = new bool[256];
-    static bool _keyboard, _mouse, _block, _hang, _releasing;
-    static int _keys, _injected, _moves, _clicks, _wheels, _hidden, _hotkeyHook, _hotkeyRegistered;
+    static bool _keyboard, _mouse, _blockMouse, _block, _hang, _releasing;
+    static int _winL, _injectedMedia, _keys, _injected, _moves, _clicks, _wheels, _hidden, _hotkeyHook, _hotkeyRegistered;
     static long _lastHook;
     static uint _hookThread;
     static HookProc? _k, _m;
@@ -24,7 +24,7 @@ static class Locker
     static void End(string why)
     {
         // Ending the process removes the hooks, whatever state the hook thread is in.
-        try { Say($"END {why}; hook saw keys={_keys} injected={_injected} moves={_moves} clicks={_clicks} wheel={_wheels}; hotkey by hook={_hotkeyHook} by RegisterHotKey={_hotkeyRegistered}; input the hook did not see={_hidden}"); }
+        try { Say($"END {why}; hook saw keys={_keys} injected={_injected} (media {_injectedMedia}) Win+L={_winL} moves={_moves} clicks={_clicks} wheel={_wheels}; hotkey by hook={_hotkeyHook} by RegisterHotKey={_hotkeyRegistered}; input the hook did not see={_hidden}"); }
         finally { TerminateProcess(GetCurrentProcess(), 0); }
     }
 
@@ -34,7 +34,9 @@ static class Locker
         new Thread(() => { Thread.Sleep(LimitMs - 1000); End("time limit"); }) { IsBackground = true, Priority = ThreadPriority.Highest }.Start();
         _block = block;
         _keyboard = mode is not "touchpad";
-        _mouse = mode is not ("elevated" or "hang" or "special");
+        // Always hooked, so that unseen input can only be the keyboard; blocked only where the test says so.
+        _mouse = true;
+        _blockMouse = block && mode is not ("elevated" or "hang" or "special");
         _hang = mode == "hang";
 
         for (var end = Environment.TickCount64 + 2000; Environment.TickCount64 < end && AnyDown();) Thread.Sleep(10);
@@ -76,9 +78,10 @@ static class Locker
         var e = Marshal.PtrToStructure<KBDLL>(l);
         _lastHook = Environment.TickCount64;
         _keys++;
-        if ((e.flags & LLKHF_INJECTED) != 0) _injected++;
+        if ((e.flags & LLKHF_INJECTED) != 0) { _injected++; if (e.vk is >= 0xAD and <= 0xB7) _injectedMedia++; }
         var up = (e.flags & 0x80) != 0;
         var vk = e.vk & 0xFF;
+        if (vk == 0x4C && !up && !Down[vk] && (Down[0x5B] || Down[0x5C])) _winL++;
         Down[vk] = !up;
         if (_hang && _keys is >= 5 and <= 25) Thread.Sleep(2000);
         if (!up && !_releasing && vk == 0x4C && (Down[0xA2] || Down[0xA3]) && (Down[0xA4] || Down[0xA5]) && (Down[0xA0] || Down[0xA1]))
@@ -95,7 +98,7 @@ static class Locker
         if (code < 0) return CallNextHookEx(0, code, w, l);
         _lastHook = Environment.TickCount64;
         if (w == 0x200) _moves++; else if (w is 0x20A or 0x20E) _wheels++; else _clicks++;
-        return _block ? 1 : CallNextHookEx(0, code, w, l);
+        return _blockMouse ? 1 : CallNextHookEx(0, code, w, l);
     }
 
     /// <summary>Does Windows still report input times while the hook discards everything?</summary>
