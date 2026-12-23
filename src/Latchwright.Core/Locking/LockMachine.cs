@@ -12,6 +12,8 @@ public sealed class LockMachine(LockSetup setup, TimeSpan? limit = null)
     /// <summary>The hook and RegisterHotKey may both report the same press.</summary>
     static readonly TimeSpan SamePress = TimeSpan.FromMilliseconds(500);
     const int MaxReinstalls = 3;
+    /// <summary>Only losses in quick succession show that the hooks do not hold.</summary>
+    static readonly TimeSpan LossMemory = TimeSpan.FromSeconds(30);
 
     readonly List<Effect> _effects = [];
     LockSetup _setup = setup;
@@ -20,7 +22,7 @@ public sealed class LockMachine(LockSetup setup, TimeSpan? limit = null)
     bool _trial, _leaky;
     int _reinstalls;
     TimeSpan _deadline = TimeSpan.MaxValue;
-    TimeSpan _releasedAt = TimeSpan.MinValue, _messageAt, _lockedAt;
+    TimeSpan _releasedAt = TimeSpan.MinValue, _messageAt, _lockedAt, _lostAt;
 
     public LockState State { get; private set; }
     public bool IsLocked => State == LockState.Locked;
@@ -137,6 +139,8 @@ public sealed class LockMachine(LockSetup setup, TimeSpan? limit = null)
         if (State == LockState.Draining) FinishDraining();
         if (State == LockState.Locked)
         {
+            if (now - _lostAt > LossMemory) _reinstalls = 0;
+            _lostAt = now;
             if (++_reinstalls > MaxReinstalls) HooksUnavailable(now);
             else _effects.Add(new ReinstallHooks());
         }

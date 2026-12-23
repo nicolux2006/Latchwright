@@ -55,6 +55,7 @@
                 <c:SettingsCard Header="{x:Bind l:S.LimitAdmin}" Description="{x:Bind l:S.LimitAdminHint}" />
                 <c:SettingsCard Header="{x:Bind l:S.LimitGames}" Description="{x:Bind l:S.LimitGamesHint}" />
                 <c:SettingsCard Header="{x:Bind l:S.LimitTouch}" Description="{x:Bind l:S.LimitTouchHint}" />
+                <c:SettingsCard Header="{x:Bind l:S.LimitGestures}" Description="{x:Bind l:S.LimitGesturesHint}" />
                 <c:SettingsCard Header="{x:Bind l:S.LimitKeys}" Description="{x:Bind l:S.LimitKeysHint}" />
             </c:SettingsExpander.Items>
         </c:SettingsExpander>

@@ -397,6 +397,15 @@ public class LockTests
     }
 
     [Fact]
+    public void Hooks_lost_now_and_then_do_not_end_a_long_lock()
+    {
+        var d = Locked();
+        for (var i = 1; i <= 10; i++) d.Do(d.Machine.HookLost(d.Now + TimeSpan.FromMinutes(5 * i)));
+        Assert.Equal(10, d.Count<ReinstallHooks>());
+        Assert.True(d.Machine.IsLocked);
+    }
+
+    [Fact]
     public void Failed_hooks_are_not_shown_as_locked()
     {
         var d = Locked();

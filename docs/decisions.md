@@ -11,7 +11,7 @@
 9. **Touch and pen are not locked in version 1.** There was no device to test it with.
 10. **Releases are signed on the maintainer's computer** with a key of their own, as in Dockwright and Pixelwright. Access to the GitHub account alone is not enough to push an update.
 11. **"Exit" in the tray menu is disabled while something is locked**, because ending the program would release the lock. Task Manager and the installer can still end it, and that always releases.
-12. **Lost hooks are found by asking, not by guessing.** If Windows reports input that no hook saw, the agent sends an event without effect through the hooks. If it does not arrive, the hooks are installed again; after three times the lock ends.
+12. **Lost hooks are found by asking, not by guessing.** If Windows reports input that no hook saw, the agent sends an event without effect through the hooks. If it does not arrive, the hooks are installed again.
 13. **A second thread watches every lock** once a second. If the window or the hook thread hangs, or a lock lasts longer than it should, it ends the program. While nothing is locked it sleeps.
 14. **`--dry-run` runs everything without holding input back.** `build/Test-Agent.ps1` uses it, so the automatic test never locks the computer. It does not prove that real keys are locked; that takes tests by hand.
 15. **Volume and media keys are locked even if a program sends them.** Keyboard software such as Logi Options+ sends them on behalf of the keyboard, and Windows does not tell the difference. Remote control therefore cannot use these keys during a lock.
@@ -19,3 +19,4 @@
 17. **From the start of an update until the restart nothing can lock**, because ending the program would release the lock.
 18. **Test builds for updates are separate builds.** Only they accept a local source and another key; the release script stops if it finds that code.
 19. **Microsoft Defender scans every release in the workflow.** A finding stops the release.
+20. **A slow hook of another program must not end a lock.** Windows calls the hooks one after the other, so our thread waits for the other program with every event it lets through. It therefore does its own work inside the hook calls too, and lost hooks end a lock only if it happens more than three times in quick succession. `build/Test-SlowHook.ps1` tests this.

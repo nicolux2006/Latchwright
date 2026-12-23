@@ -85,6 +85,8 @@ public static class S
     public static string LimitGamesHint => T("Games that read the mouse directly may still react to it.", "Spiele, die die Maus direkt auslesen, können weiter auf sie reagieren.");
     public static string LimitTouch => T("Touchscreen and pen", "Touchscreen und Stift");
     public static string LimitTouchHint => T("They are not locked in this version.", "Sie werden in dieser Version nicht gesperrt.");
+    public static string LimitGestures => T("Touchpad gestures with three or four fingers", "Touchpad-Gesten mit drei oder vier Fingern");
+    public static string LimitGesturesHint => T("Windows handles them itself. They may still work.", "Windows verarbeitet sie selbst. Sie können weiter funktionieren.");
     public static string LimitKeys => T("Special keys of the device", "Sondertasten des Geräts");
     public static string LimitKeysHint => T("The power button and Ctrl+Alt+Del always work. Some Fn keys, for example for brightness, may work too.", "Ein/Aus-Taste und Strg+Alt+Entf funktionieren immer. Manche Fn-Tasten, etwa für die Helligkeit, können ebenfalls funktionieren.");
 

@@ -33,6 +33,7 @@ A small Windows tray app that locks mouse and keyboard with a hotkey, for exampl
 | Programs with administrator rights | While one is in front, it still receives input. Latchwright then says that it is only partly locked. |
 | Some games | Games that read the mouse directly may still react to it. |
 | Touchscreen and pen | Not locked in this version. |
+| Touchpad gestures with three or four fingers | Windows handles them itself. They may still work. |
 | Power button, Ctrl+Alt+Del | Always work. Some Fn keys, for example for brightness, may work too. |
 
 ## Installing
@@ -61,6 +62,7 @@ dotnet run --project tests/Latchwright.Core.Tests
 build/Build-Release.ps1 -Arch x64
 build/Build-App.ps1        # only the programs, for the tests below
 build/Test-Agent.ps1 -Exe artifacts/x64/Latchwright.exe
+build/Test-SlowHook.ps1 -Exe artifacts/x64/Latchwright.exe    # with a slow hook of another program
 build/Test-Settings.ps1
 ```
 

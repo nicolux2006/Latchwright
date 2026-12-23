@@ -1,7 +1,7 @@
 #Requires -Version 7
 <#
 Starts the agent for tests by hand, with its own settings. It really locks: the first lock lasts at
-most 10 s, every other one as long as the build allows. Ctrl+Alt+Shift+L or Ctrl+Alt+Del releases.
+most 10 s, every other one at most 1 minute. Ctrl+Alt+Shift+L or Ctrl+Alt+Del releases.
 -Crash waits for a lock and ends the agent the hard way 8 s later, as in a crash.
 #>
 param([string]$Exe = "$PSScriptRoot/../artifacts/release-x64/Latchwright.exe", [switch]$Proven, [switch]$Crash, [int]$WaitSeconds = 300)
@@ -9,7 +9,7 @@ $ErrorActionPreference = 'Stop'
 $env:LATCHWRIGHT_DATA = Join-Path (Split-Path $PSScriptRoot) 'artifacts/try'
 if (Test-Path $env:LATCHWRIGHT_DATA) { Remove-Item $env:LATCHWRIGHT_DATA -Recurse }
 New-Item -ItemType Directory $env:LATCHWRIGHT_DATA | Out-Null
-$settings = @{ setupDone = $true; autoUpdate = $false }
+$settings = @{ setupDone = $true; autoUpdate = $false; autoRelease = 1 }
 if ($Proven) { $settings.provenHotkey = @{ modifiers = 7; key = 0x4C } }
 $settings | ConvertTo-Json | Set-Content "$env:LATCHWRIGHT_DATA/settings.json"
 $agent = Start-Process (Resolve-Path $Exe) '--background' -PassThru

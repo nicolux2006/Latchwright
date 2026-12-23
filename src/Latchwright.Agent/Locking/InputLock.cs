@@ -114,22 +114,27 @@ sealed unsafe class InputLock(HWND window, uint message, bool dryRun, bool testU
         var before = Clock.Ticks;
         // The clock has steps of up to 16 ms.
         Thread.Sleep(20);
-        var inputs = stackalloc INPUT[2];
+        var inputs = stackalloc INPUT[3];
         inputs[0] = new() { type = INPUT_TYPE.INPUT_KEYBOARD };
         inputs[0].Anonymous.ki = new() { wVk = ProbeKey, dwFlags = KEYBD_EVENT_FLAGS.KEYEVENTF_KEYUP, dwExtraInfo = Mark };
         inputs[1] = new() { type = INPUT_TYPE.INPUT_MOUSE };
-        inputs[1].Anonymous.mi = new() { dwFlags = MOUSE_EVENT_FLAGS.MOUSEEVENTF_MOVE, dwExtraInfo = Mark };
+        // Windows calls no hook for a move by 0/0. One pixel and back: the hook discards both.
+        inputs[1].Anonymous.mi = new() { dx = 1, dwFlags = MOUSE_EVENT_FLAGS.MOUSEEVENTF_MOVE, dwExtraInfo = Mark };
+        inputs[2] = inputs[1];
+        inputs[2].Anonymous.mi.dx = -1;
         // Windows refuses while a program with more rights is in front; that case is known anyway.
-        if (PInvoke.SendInput(2, inputs, sizeof(INPUT)) != 2) return;
-        Thread.Sleep(patience);
-        if ((_options.Keyboard && Volatile.Read(ref _lastKeyboard) <= before) || (_options.LocksMouse && Volatile.Read(ref _lastMouse) <= before)) Tell(HookNews.Lost);
+        if (PInvoke.SendInput(3, inputs, sizeof(INPUT)) != 3) return;
+        for (var end = Clock.Now + patience; Unseen(); Thread.Sleep(20))
+            if (Clock.Now > end) { Tell(HookNews.Lost); return; }
+
+        bool Unseen() => (_options.Keyboard && Volatile.Read(ref _lastKeyboard) <= before) || (_options.LocksMouse && Volatile.Read(ref _lastMouse) <= before);
     }
 
     public void Remove()
     {
         if (_thread is not { } thread) return;
+        Post(() => { Unhook(); PInvoke.PostQuitMessage(0); });
         _thread = null;
-        PInvoke.PostThreadMessage(_threadId, PInvoke.WM_QUIT, 0, 0);
         if (!thread.Join(StopTimeout)) Log.Write("the hook thread does not end");
     }
 
@@ -138,8 +143,16 @@ sealed unsafe class InputLock(HWND window, uint message, bool dryRun, bool testU
     void Loop()
     {
         MSG m;
-        while (PInvoke.GetMessage(&m, HWND.Null, 0, 0) > 0)
-            while (_work.TryDequeue(out var action)) action();
+        while (PInvoke.GetMessage(&m, HWND.Null, 0, 0) > 0) Work();
+    }
+
+    /// <summary>
+    /// Also called by the hooks: Windows delivers their calls before posted messages, so steady input
+    /// together with a slow hook of another program would hold up everything else.
+    /// </summary>
+    void Work()
+    {
+        while (_work.TryDequeue(out var action)) action();
     }
 
     void Post(Action action)
@@ -185,6 +198,7 @@ sealed unsafe class InputLock(HWND window, uint message, bool dryRun, bool testU
     {
         if (code >= 0 && _current is { _filter: { } filter } self)
         {
+            self.Work();
             Volatile.Write(ref self._lastKeyboard, Clock.Ticks);
             var e = (KBDLLHOOKSTRUCT*)data.Value;
             if (e->dwExtraInfo == Mark) return (LRESULT)1;
@@ -201,6 +215,7 @@ sealed unsafe class InputLock(HWND window, uint message, bool dryRun, bool testU
         const uint injectedFlag = 1;
         if (code >= 0 && _current is { _filter: { } filter } self)
         {
+            self.Work();
             Volatile.Write(ref self._lastMouse, Clock.Ticks);
             var e = (MSLLHOOKSTRUCT*)data.Value;
             if (e->dwExtraInfo == Mark) return (LRESULT)1;

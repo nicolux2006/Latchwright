@@ -14,7 +14,7 @@ sealed unsafe class Rescue(HWND window, InputLock input)
 {
     const uint AnswerMs = 1500;
     const int MaxSilent = 2;
-    static readonly TimeSpan Interval = TimeSpan.FromSeconds(1), Unseen = TimeSpan.FromMilliseconds(500), CheckPatience = TimeSpan.FromMilliseconds(200),
+    static readonly TimeSpan Interval = TimeSpan.FromSeconds(1), Unseen = TimeSpan.FromMilliseconds(500), CheckPatience = TimeSpan.FromSeconds(2),
         Overdue = TimeSpan.FromSeconds(3), NoRestartBefore = TimeSpan.FromMinutes(10);
 
     readonly ManualResetEvent _active = new(false);

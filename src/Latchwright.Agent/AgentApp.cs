@@ -19,8 +19,6 @@ sealed unsafe class AgentApp
     public static readonly string WindowName = "Latchwright" + InstanceName.Suffix;
     /// <summary>Sent by a second instance.</summary>
     public static readonly uint OpenSettingsMessage = PInvoke.RegisterWindowMessage("LatchwrightOpenSettings");
-    /// <summary>No lock lasts longer until release, emergency exit and crash are proven on a real computer.</summary>
-    static readonly TimeSpan? DevelopmentLimit = TimeSpan.FromSeconds(60);
 
     const uint TrayMessage = PInvoke.WM_APP + 2, HookMessage = PInvoke.WM_APP + 3, KeySelect = PInvoke.NIN_SELECT + 1, AnyProcess = uint.MaxValue;
     const nuint LockTimer = 1, KeysTimer = 2, CountdownTimer = 3, UpdateTimer = 4;
@@ -66,7 +64,7 @@ sealed unsafe class AgentApp
         _tray = new TrayIcon(_window.Handle, TrayMessage);
         _banner = new Banner(_window.Handle) { Theme = _settings.Theme };
         _pipe = new SettingsPipe(r => _window.Post(() => OnRequest(r)), () => _window.Post(SendState), () => _window.Post(OnSettingsClosed));
-        _machine = new LockMachine(_settings.ToSetup(), DevelopmentLimit);
+        _machine = new LockMachine(_settings.ToSetup());
         _input = new InputLock(_window.Handle, HookMessage, start.DryRun, start.TestUnhook);
         _rescue = new Rescue(_window.Handle, _input);
         _surroundings = new Surroundings(() => Interrupt(Release.SecureDesktop), LeakyChanged);
@@ -129,7 +127,7 @@ sealed unsafe class AgentApp
                     Log.Write("hooks removed");
                     break;
                 case ReinstallHooks:
-                    Log.Write("Windows removed a hook, installing it again");
+                    Log.Write("input did not reach a hook, installing it again");
                     _input.Reinstall();
                     break;
                 case ShowCountdown c:
